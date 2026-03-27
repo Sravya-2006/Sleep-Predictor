@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SleepSense — Sleep Quality Predictor</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #0f0e17;
+    --midnight: #1a1635;
+    --dusk: #2d2a5e;
+    --lavender: #7b68ee;
+    --lilac: #b8aef5;
+    --star: #c9b8ff;
+    --border: rgba(123,104,238,0.18);
+    --good: #52c97a;
+    --avg: #f5a623;
+    --poor: #e85d5d;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--midnight);
+    color: #f0eeff;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 300;
+    min-height: 100vh;
+    position: relative;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background: radial-gradient(ellipse 80% 60% at 20% 10%, rgba(45,42,94,0.85) 0%, transparent 60%),
+                radial-gradient(ellipse 100% 100% at 50% 50%, #0a0920 0%, #1a1635 100%);
+    z-index: 0;
+  }
+  .stars { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+  .star-dot {
+    position: absolute; border-radius: 50%; background: white;
+    animation: twinkle var(--dur,3s) ease-in-out infinite var(--delay,0s); opacity: 0;
+  }
+  @keyframes twinkle {
+    0%,100%{opacity:0;transform:scale(0.5)} 50%{opacity:var(--bright,.6);transform:scale(1)}
+  }
+
+  .page { position: relative; z-index: 1; max-width: 700px; margin: 0 auto; padding: 44px 20px 80px; }
+
+  .header { text-align: center; margin-bottom: 48px; animation: fadeUp .7s ease both; }
+  .moon-icon { font-size: 2.6rem; display: block; margin-bottom: 10px;
+    filter: drop-shadow(0 0 18px rgba(185,168,255,0.7)); animation: float 4s ease-in-out infinite; }
+  @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-7px)} }
+  h1 { font-family: 'DM Serif Display', serif; font-size: clamp(2rem,5vw,3rem);
+    letter-spacing: -.02em; color: #fff; line-height: 1.1; }
+  h1 em { font-style: italic; color: var(--lilac); }
+  .tagline { margin-top: 8px; font-size: .9rem; color: var(--star); letter-spacing: .05em; }
+
+  .card {
+    background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+    border-radius: 20px; padding: 28px 24px; margin-bottom: 18px;
+    backdrop-filter: blur(12px); animation: fadeUp .7s ease both;
+  }
+  .card-title { font-size: .7rem; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--lilac); margin-bottom: 20px; font-weight: 600; }
+
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-group.full { grid-column: 1 / -1; }
+
+  label { font-size: .78rem; color: var(--star); font-weight: 500; display: flex; align-items: center; gap: 5px; }
+
+  input[type="number"], input[type="time"], select {
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(185,168,255,0.2);
+    border-radius: 10px; color: #fff; font-family: 'DM Sans', sans-serif;
+    font-size: .9rem; padding: 10px 13px; outline: none; width: 100%;
+    transition: border-color .2s, background .2s, box-shadow .2s; -webkit-appearance: none;
+  }
+  input:focus, select:focus {
+    border-color: var(--lavender); background: rgba(123,104,238,0.1);
+    box-shadow: 0 0 0 3px rgba(123,104,238,0.15);
+  }
+  select option { background: #1e1b3a; color: #fff; }
+
+  input[type="range"] {
+    -webkit-appearance: none; width: 100%; height: 5px; border: none; padding: 0;
+    background: linear-gradient(to right, var(--lavender) 0%, var(--lavender) var(--pct,50%),
+      rgba(255,255,255,0.12) var(--pct,50%), rgba(255,255,255,0.12) 100%);
+    border-radius: 3px; outline: none; cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%;
+    background: var(--lilac); box-shadow: 0 0 0 3px rgba(185,168,255,0.25);
+    cursor: pointer; transition: transform .15s;
+  }
+  input[type="range"]:hover::-webkit-slider-thumb { transform: scale(1.2); }
+  .slider-labels { display: flex; justify-content: space-between; font-size: .68rem; color: rgba(200,185,255,0.45); margin-top: 4px; }
+  .stress-val { display:inline-block; background:rgba(123,104,238,0.25); border-radius:6px;
+    padding:1px 8px; font-size:.78rem; color:var(--lilac); margin-left:8px; font-weight:600; }
+
+  .radio-group { display: flex; gap: 12px; margin-top: 2px; }
+  .radio-label { display:flex; align-items:center; gap:6px; cursor:pointer; font-size:.84rem; color:var(--star); }
+  .radio-label input[type="radio"] { display: none; }
+  .radio-custom { width:17px; height:17px; border-radius:50%; border:2px solid rgba(185,168,255,0.35);
+    display:flex; align-items:center; justify-content:center; transition:all .2s; flex-shrink:0; }
+  .radio-label input:checked + .radio-custom { border-color:var(--lavender); background:var(--lavender); box-shadow:0 0 0 3px rgba(123,104,238,0.2); }
+  .radio-label input:checked + .radio-custom::after { content:''; width:6px; height:6px; border-radius:50%; background:white; }
+
+  .btn-row { display: flex; gap: 12px; margin-top: 24px; }
+  .btn-primary {
+    flex: 1; background: linear-gradient(135deg, var(--lavender), #9b59e8);
+    border: none; border-radius: 12px; color: #fff; cursor: pointer;
+    font-family: 'DM Sans', sans-serif; font-size: .93rem; font-weight: 600;
+    padding: 13px 18px; letter-spacing: .02em;
+    transition: transform .15s, box-shadow .2s; box-shadow: 0 4px 20px rgba(123,104,238,0.4);
+    display: flex; align-items: center; justify-content: center; gap: 7px;
+  }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(123,104,238,0.5); }
+  .btn-primary:disabled { opacity: .55; cursor: not-allowed; transform: none; }
+  .btn-ghost {
+    background: rgba(255,255,255,0.06); border: 1px solid var(--border); border-radius: 12px;
+    color: var(--star); cursor: pointer; font-family: 'DM Sans', sans-serif;
+    font-size: .86rem; padding: 13px 17px; transition: background .2s;
+  }
+  .btn-ghost:hover { background: rgba(255,255,255,0.1); }
+
+  /* Loading */
+  .loading { display:none; text-align:center; padding:28px; animation: fadeUp .4s ease both; }
+  .loading.show { display: block; }
+  .spinner { width:40px; height:40px; border:3px solid rgba(185,168,255,0.2);
+    border-top-color:var(--lavender); border-radius:50%;
+    animation: spin .7s linear infinite; margin: 0 auto 14px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading p { color: var(--star); font-size: .88rem; }
+
+  /* Result */
+  .result-card { display: none; animation: fadeUp .6s ease both; }
+  .result-card.show { display: block; }
+
+  .quality-badge { display:inline-flex; align-items:center; gap:10px; border-radius:50px;
+    padding:9px 20px; font-family:'DM Serif Display',serif; font-size:1.4rem; margin-bottom:18px; }
+  .quality-badge.good  { background:rgba(82,201,122,0.15); border:1px solid rgba(82,201,122,0.3); color:var(--good); }
+  .quality-badge.average { background:rgba(245,166,35,0.15); border:1px solid rgba(245,166,35,0.3); color:var(--avg); }
+  .quality-badge.poor  { background:rgba(232,93,93,0.15); border:1px solid rgba(232,93,93,0.3); color:var(--poor); }
+
+  .proba-row { display:flex; gap:10px; margin-bottom:18px; flex-wrap:wrap; }
+  .proba-pill { font-size:.72rem; padding:3px 11px; border-radius:20px; font-weight:500; }
+  .proba-pill.good  { background:rgba(82,201,122,0.15); color:var(--good); }
+  .proba-pill.average { background:rgba(245,166,35,0.15); color:var(--avg); }
+  .proba-pill.poor  { background:rgba(232,93,93,0.15); color:var(--poor); }
+
+  .score-bar-wrap { margin: 0 0 18px; }
+  .score-label { display:flex; justify-content:space-between; font-size:.78rem; color:var(--star); margin-bottom:7px; }
+  .score-bar { height:7px; background:rgba(255,255,255,0.1); border-radius:4px; overflow:hidden; }
+  .score-fill { height:100%; border-radius:4px; transition:width 1.2s cubic-bezier(.34,1.56,.64,1); width:0%; }
+  .score-fill.good    { background: linear-gradient(to right, #52c97a, #6de89b); }
+  .score-fill.average { background: linear-gradient(to right, #f5a623, #ffc85e); }
+  .score-fill.poor    { background: linear-gradient(to right, #e85d5d, #ff8585); }
+
+  .tips-heading { font-size:.7rem; letter-spacing:.14em; text-transform:uppercase; color:var(--lilac); margin:20px 0 12px; font-weight:600; }
+  .tips-list { list-style:none; display:flex; flex-direction:column; gap:9px; }
+  .tip-item { display:flex; gap:11px; align-items:flex-start; background:rgba(255,255,255,0.04);
+    border:1px solid var(--border); border-radius:11px; padding:11px 13px;
+    font-size:.86rem; color:rgba(255,255,255,0.82); line-height:1.55; }
+  .tip-icon { font-size:1rem; flex-shrink:0; margin-top:1px; }
+
+  .history-empty { text-align:center; color:rgba(185,168,255,0.4); font-size:.86rem; padding:24px; }
+  .history-list { display:flex; flex-direction:column; gap:9px; }
+  .history-entry { display:flex; justify-content:space-between; align-items:center;
+    background:rgba(255,255,255,0.03); border:1px solid var(--border);
+    border-radius:11px; padding:11px 15px; font-size:.83rem; }
+  .history-date { color:var(--star); }
+  .history-right { display:flex; align-items:center; gap:10px; }
+  .history-score { font-size:.75rem; color:rgba(200,185,255,0.5); }
+  .history-badge { font-weight:600; font-size:.74rem; padding:2px 9px; border-radius:20px; }
+  .history-badge.good    { background:rgba(82,201,122,0.2); color:var(--good); }
+  .history-badge.average { background:rgba(245,166,35,0.2); color:var(--avg); }
+  .history-badge.poor    { background:rgba(232,93,93,0.2); color:var(--poor); }
+
+  .error-msg { background:rgba(232,93,93,0.12); border:1px solid rgba(232,93,93,0.3);
+    border-radius:11px; padding:14px 16px; color:#ff9999; font-size:.85rem; margin-top:10px; }
+
+  @keyframes fadeUp { from{opacity:0;transform:translateY(18px)} to{opacity:1;transform:translateY(0)} }
+  @media(max-width:480px){ .form-grid{grid-template-columns:1fr} .form-group.full{grid-column:1} }
+</style>
+</head>
+<body>
+<div class="stars" id="stars"></div>
+
+<div class="page">
+
+  <!-- Header -->
+  <div class="header">
+    <span class="moon-icon">🌙</span>
+    <h1>Sleep<em>Sense</em></h1>
+    <p class="tagline">Machine Learning–powered sleep quality predictor</p>
+  </div>
+
+  <!-- Input Form -->
+  <div class="card" id="inputCard">
+    <div class="card-title">Enter Today's Data</div>
+    <div class="form-grid">
+
+      <div class="form-group">
+        <label>⏱ Sleep Duration (hrs)</label>
+        <input type="number" id="sleepDuration" min="1" max="14" step="0.5" placeholder="e.g. 7.5" value="7">
+      </div>
+
+      <div class="form-group">
+        <label>🛏 Bedtime</label>
+        <input type="time" id="bedtime" value="23:00">
+      </div>
+
+      <div class="form-group">
+        <label>🔔 Wake-up Time</label>
+        <input type="time" id="wakeupTime" value="06:30">
+      </div>
+
+      <div class="form-group">
+        <label>☕ Caffeine Intake</label>
+        <select id="caffeine">
+          <option value="none">None</option>
+          <option value="low">Low (1 cup)</option>
+          <option value="moderate" selected>Moderate (2–3)</option>
+          <option value="high">High (4+)</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>🏃 Exercise (minutes)</label>
+        <input type="number" id="exercise" min="0" max="300" placeholder="e.g. 30" value="30">
+      </div>
+
+      <div class="form-group">
+        <label>📱 Screen Time Before Bed (min)</label>
+        <input type="number" id="screenTime" min="0" max="300" placeholder="e.g. 45" value="45">
+      </div>
+
+      <div class="form-group full">
+        <label>🧠 Stress Level &nbsp;<span class="stress-val" id="stressVal">5</span></label>
+        <input type="range" id="stressLevel" min="0" max="10" value="5">
+        <div class="slider-labels"><span>😌 Calm</span><span>😐 Moderate</span><span>😰 Intense</span></div>
+      </div>
+
+      <div class="form-group">
+        <label>😶 Mood Before Sleep</label>
+        <select id="mood">
+          <option value="happy">😊 Happy</option>
+          <option value="neutral" selected>😐 Neutral</option>
+          <option value="sad">😔 Sad</option>
+          <option value="anxious">😟 Anxious</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>🌙 Sleep Interruptions?</label>
+        <div class="radio-group">
+          <label class="radio-label">
+            <input type="radio" name="interruptions" value="yes">
+            <span class="radio-custom"></span> Yes
+          </label>
+          <label class="radio-label">
+            <input type="radio" name="interruptions" value="no" checked>
+            <span class="radio-custom"></span> No
+          </label>
+        </div>
+      </div>
+
+    </div>
+
+    <div id="errorMsg" class="error-msg" style="display:none"></div>
+
+    <div class="btn-row">
+      <button class="btn-primary" id="predictBtn" onclick="predict()">
+        ✦ Predict Sleep Quality
+      </button>
+      <button class="btn-ghost" onclick="resetForm()">Reset</button>
+    </div>
+  </div>
+
+  <!-- Loading -->
+  <div class="loading card" id="loadingCard">
+    <div class="spinner"></div>
+    <p>Analysing with Random Forest model…</p>
+  </div>
+
+  <!-- Result -->
+  <div class="card result-card" id="resultCard">
+    <div class="card-title">Your Sleep Report</div>
+
+    <div id="qualityBadge" class="quality-badge good">
+      <span id="qualityIcon">✦</span>
+      <span id="qualityText">Good</span>
+    </div>
+
+    <div class="proba-row" id="probaRow"></div>
+
+    <div class="score-bar-wrap">
+      <div class="score-label">
+        <span>Sleep Score</span>
+        <span id="scoreNum">—</span>
+      </div>
+      <div class="score-bar">
+        <div class="score-fill" id="scoreFill"></div>
+      </div>
+    </div>
+
+    <div class="tips-heading">✦ Personalised Tips</div>
+    <ul class="tips-list" id="tipsList"></ul>
+
+    <div class="btn-row" style="margin-top:22px">
+      <button class="btn-primary" onclick="newPrediction()"
+        style="background:rgba(255,255,255,0.07);box-shadow:none;border:1px solid var(--border);">
+        ← New Prediction
+      </button>
+    </div>
+  </div>
+
+  <!-- History -->
+  <div class="card" style="animation-delay:.1s">
+    <div class="card-title">Past Predictions</div>
+    <div id="historySection">
+      <div class="history-empty">No predictions yet — run your first analysis above.</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // Stars
+  const starsEl = document.getElementById('stars');
+  for (let i = 0; i < 70; i++) {
+    const s = document.createElement('div');
+    s.className = 'star-dot';
+    const sz = Math.random() * 2.2 + 0.5;
+    s.style.cssText = `width:${sz}px;height:${sz}px;left:${Math.random()*100}%;top:${Math.random()*100}%;--dur:${2+Math.random()*4}s;--delay:${-Math.random()*5}s;--bright:${.3+Math.random()*.7}`;
+    starsEl.appendChild(s);
+  }
+
+  // Slider
+  const stressInput = document.getElementById('stressLevel');
+  const stressVal   = document.getElementById('stressVal');
+  function updateSlider() {
+    const pct = (stressInput.value / 10) * 100;
+    stressInput.style.setProperty('--pct', pct + '%');
+    stressVal.textContent = stressInput.value;
+  }
+  stressInput.addEventListener('input', updateSlider);
+  updateSlider();
+
+  let history = [];
+
+  async function predict() {
+    document.getElementById('errorMsg').style.display = 'none';
+
+    const payload = {
+      sleep_duration: parseFloat(document.getElementById('sleepDuration').value) || 7,
+      bedtime:        document.getElementById('bedtime').value || '23:00',
+      wakeup_time:    document.getElementById('wakeupTime').value || '06:30',
+      caffeine:       document.getElementById('caffeine').value,
+      exercise:       parseInt(document.getElementById('exercise').value) || 0,
+      screen_time:    parseInt(document.getElementById('screenTime').value) || 0,
+      stress_level:   parseInt(document.getElementById('stressLevel').value),
+      mood:           document.getElementById('mood').value,
+      interruptions:  document.querySelector('input[name="interruptions"]:checked').value
+    };
+
+    document.getElementById('inputCard').style.display = 'none';
+    document.getElementById('loadingCard').classList.add('show');
+    document.getElementById('resultCard').classList.remove('show');
+
+    try {
+      const res = await fetch('/predict', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+      showResult(data);
+    } catch (err) {
+      document.getElementById('loadingCard').classList.remove('show');
+      document.getElementById('inputCard').style.display = 'block';
+      const em = document.getElementById('errorMsg');
+      em.textContent = '⚠️  Could not reach the server. Make sure app.py is running.  (' + err.message + ')';
+      em.style.display = 'block';
+    }
+  }
+
+  function showResult(data) {
+    document.getElementById('loadingCard').classList.remove('show');
+
+    const q = data.quality.toLowerCase();
+
+    const badge = document.getElementById('qualityBadge');
+    badge.className = `quality-badge ${q}`;
+    document.getElementById('qualityIcon').textContent = q==='good'?'✦': q==='average'?'◆':'▲';
+    document.getElementById('qualityText').textContent = data.quality;
+
+    // Probabilities pills
+    const probaRow = document.getElementById('probaRow');
+    probaRow.innerHTML = Object.entries(data.probabilities)
+      .sort((a,b) => b[1]-a[1])
+      .map(([cls, pct]) =>
+        `<span class="proba-pill ${cls.toLowerCase()}">${cls}: ${pct}%</span>`
+      ).join('');
+
+    // Score bar
+    document.getElementById('scoreNum').textContent = data.score + ' / 100';
+    const fill = document.getElementById('scoreFill');
+    fill.className = `score-fill ${q}`;
+    setTimeout(() => { fill.style.width = data.score + '%'; }, 60);
+
+    // Tips
+    document.getElementById('tipsList').innerHTML = data.tips.map(t =>
+      `<li class="tip-item"><span class="tip-icon">${t.icon}</span>${t.text}</li>`
+    ).join('');
+
+    document.getElementById('resultCard').classList.add('show');
+
+    // History
+    history.unshift({
+      date: new Date().toLocaleString('en-US', {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}),
+      quality: data.quality,
+      score: data.score
+    });
+    renderHistory();
+  }
+
+  function renderHistory() {
+    const sec = document.getElementById('historySection');
+    if (!history.length) {
+      sec.innerHTML = '<div class="history-empty">No predictions yet — run your first analysis above.</div>';
+      return;
+    }
+    sec.innerHTML = `<div class="history-list">${
+      history.slice(0,8).map(h=>`
+        <div class="history-entry">
+          <span class="history-date">${h.date}</span>
+          <div class="history-right">
+            <span class="history-score">${h.score}/100</span>
+            <span class="history-badge ${h.quality.toLowerCase()}">${h.quality}</span>
+          </div>
+        </div>`).join('')
+    }</div>`;
+  }
+
+  function newPrediction() {
+    document.getElementById('resultCard').classList.remove('show');
+    document.getElementById('inputCard').style.display = 'block';
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+
+  function resetForm() {
+    document.getElementById('sleepDuration').value = '7';
+    document.getElementById('bedtime').value       = '23:00';
+    document.getElementById('wakeupTime').value    = '06:30';
+    document.getElementById('caffeine').value      = 'moderate';
+    document.getElementById('exercise').value      = '30';
+    document.getElementById('screenTime').value    = '45';
+    document.getElementById('stressLevel').value   = '5';
+    document.getElementById('mood').value          = 'neutral';
+    document.querySelector('input[name="interruptions"][value="no"]').checked = true;
+    document.getElementById('errorMsg').style.display = 'none';
+    updateSlider();
+  }
+</script>
+</body>
+</html>
